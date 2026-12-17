@@ -1,37 +1,40 @@
-"""Publish today's live Mo City blog card once. Only approved images are eligible."""
+"""Publish independent local Business Profile posts with optional related reading."""
 import datetime as dt
 import json
 import os
 import re
 import time
-from html import unescape
 from urllib.error import HTTPError
-from urllib.parse import urlencode, urlsplit
-from urllib.request import Request, urlopen, HTTPRedirectHandler, build_opener
+from urllib.parse import urlencode
+from urllib.request import Request, HTTPRedirectHandler, build_opener
 from zoneinfo import ZoneInfo
 
 SITE = 'https://mocitygutters.com'
-# Map article slugs to permission-cleared project photo paths under /images/.
+# Only add permission-cleared project photos under /images/, keyed by topic.
 PHOTOS = {}
+POSTS = [
+    ('outlet', 'gutter-maintenance-guide', 'After a downpour, look below each downspout. A muddy splash mark or a small trench can show where runoff is washing away soil. We can help redirect that water away from your home.'),
+    ('corner', 'gutter-overflow-one-corner', 'Does water spill over just one corner? A roof valley can send several streams into the same spot. Tell us which corner overflows and we’ll check the slope, outlet and flow into that section.'),
+    ('fascia', 'roof-fascia-water-damage', 'Peeling paint behind a gutter can be a clue that water is reaching the fascia. When we inspect a loose gutter, we check the board supporting it, too.'),
+    ('elbow', 'importance-of-regular-gutter-cleanings', 'A downspout can look clear at the top while leaves collect in the elbow. If only a trickle comes out during heavy rain, ask us to check the full route to the yard.'),
+    ('guards', 'benefits-of-leaf-guards', 'Pine needles and broad oak leaves collect differently. When you request a gutter guard estimate, tell us what lands on your roof so we can explain which screen options fit your trees.'),
+    ('installation', 'professional-gutter-installation-protect-your-home', 'Choosing between 5-inch and 6-inch seamless gutters? Roof shape and downspout placement matter, too. Our team can walk the property with you and explain the layout.'),
+    ('barrel', 'rain-barrel-overflow-houston', 'Where does the next gallon go once your rain barrel fills up? Check whether the overflow ends beside the slab. We can review the downspout layout with you.'),
+    ('porch', '', 'Seeing a curtain of water across the front steps every time it rains? A short gutter run above the entrance may help. We’ll check where the outlet can drain without crossing the walkway.'),
+    ('seams', '', 'A drip at the same joint after every shower deserves a closer look. We can assess the connection and explain whether a local repair makes sense.'),
+    ('patio', '', 'Adding a covered patio changes where rain lands. Before the next storm, check whether the new roof drains onto the seating area or against the house. Ask us about a gutter layout for the addition.'),
+    ('garden', '', 'Fresh mulch washing onto the driveway? Look for a concentrated stream at the roof edge or a downspout aimed into the bed. We can help keep runoff away from your landscaping.'),
+    ('sag', 'gutter-maintenance-guide', 'A dip in a straight gutter run can trap water long after rain stops. From the ground, look along the roofline for a low section. Our team can check the hangers and pitch.'),
+]
+AREAS = ['Missouri City', 'Sugar Land', 'Pearland', 'Fort Bend County', 'Houston']
 
-def clean(value):
-    return ' '.join(unescape(re.sub('<[^>]+>', '', value)).split())
-
-def article(index, today):
-    for card in re.findall(r'<a\b[^>]*class="post-card".*?</a>', index, re.S):
-        path = re.search(r'href="(/blog/[\w-]+)(?:\.html)?"', card)
-        date = re.search(r'class="date">(.*?)<', card)
-        if not path or not date:
-            continue
-        if dt.datetime.strptime(clean(date[1]), '%B %d, %Y').date() != today:
-            continue
-        title = clean(re.search(r'<h2>(.*?)</h2>', card, re.S)[1])
-        intro = clean(re.search(r'<p>(.*?)</p>', card, re.S)[1])
-        summary = f'{title}\n\n{intro}\n\nRead the latest guide from Mo City Gutters and Remodeling for Missouri City, Sugar Land and the Houston area.'
-        if len(summary) > 1500 or re.search(r'\$|%|\b(?:dollars?|discount|free|off|sale)\b|https?://|(?:\d\D*){10}', summary, re.I):
-            raise ValueError('Review commercial or contact details before posting')
-        return path[1], title, summary
-    return None
+def profile_post(today):
+    slot = (today - dt.date(2026, 12, 17)).days
+    number = 2 * (slot // 7) + int(slot % 7 >= 5)
+    topic, slug, copy = POSTS[number % len(POSTS)]
+    area = AREAS[(number // len(POSTS) + number) % len(AREAS)]
+    summary = f'{copy}\n\nMo City Gutters and Remodeling • Serving {area}, TX'
+    return topic, '/blog/' + slug if slug else '', summary
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args):
@@ -47,40 +50,9 @@ def api(url, data=None, token=None):
     with build_opener(NoRedirect).open(Request(url, data, headers), timeout=20) as response:
         return json.load(response)
 
-def live(path):
-    with urlopen(Request(SITE + path, headers={'User-Agent': 'MoCityGuttersPublisher/1.0 (+https://mocitygutters.com/)'}), timeout=20) as response:
-        if response.url.removesuffix('.html') != SITE + path:
-            raise ValueError('Unexpected article redirect')
-        return response.read().decode()
-
-def duplicate(post, path, summary):
-    url = urlsplit(post.get('callToAction', {}).get('url', ''))
-    return (bool(path) and url.hostname == 'mocitygutters.com' and url.path.removesuffix('.html') == path) or post.get('summary') == summary
-
 def main():
     today = dt.datetime.now(ZoneInfo('America/Chicago')).date()
-    item = None
-    if os.getenv('GITHUB_EVENT_NAME') != 'push':
-        try:
-            item = article(live('/blog/'), today)
-            if item and clean(re.search(r'<h1\b[^>]*>(.*?)</h1>', live(item[0]), re.S)[1]) != item[1]:
-                item = None
-        except (OSError, ValueError, AttributeError, IndexError):
-            print('Optional blog link unavailable')
-            item = None
-    if item:
-        path, title, summary = item
-    else:
-        path = ''
-        tips = [
-            'After a Houston downpour, take a look at the ground below each downspout. A small trench or a muddy splash mark can show where runoff is washing away soil. Mo City Gutters and Remodeling can help Missouri City homeowners check where that water goes.',
-            'Does water spill over just one gutter corner during heavy rain? Debris, a low spot or a roof valley can concentrate flow there. Tell our Missouri City team which corner overflows and when it happens so we can check the cause.',
-            'Sugar Land homeowners, look for peeling paint or dark streaks along the fascia behind your gutters. Those marks can point to water getting behind the gutter. Our team checks both the gutter and the wood supporting it.',
-            'A downspout can look clear at the top while leaves collect in the elbow. If water barely reaches the outlet during Houston rain, Mo City Gutters and Remodeling can check the full route from the roofline to the yard.',
-            'Live near mature trees in Missouri City? Even with gutter guards, leaves can collect where roof valleys meet the gutter. A ground-level look after a windy day can help you spot buildup before the next storm.',
-            'Planning seamless gutters in Fort Bend County? Roof shape and the number of downspouts both affect how much water each section needs to carry. Our team can walk you through the options for your home.'
-        ]
-        summary = tips[0] if os.getenv('GITHUB_EVENT_NAME') == 'push' else tips[(today.toordinal() // 7 * 2 + int(today.weekday() == 3)) % len(tips)]
+    topic, path, summary = profile_post(today)
     parent = os.environ['GBP_PARENT']
     if not re.fullmatch(r'accounts/\d+/locations/\d+', parent):
         raise ValueError('Set a verified account and location')
@@ -105,7 +77,8 @@ def main():
     while True:
         result = api(url + '?' + urlencode(query), token=token)
         for post in result.get('localPosts', []):
-            if duplicate(post, path, summary):
+            if post.get('summary') == summary and (not post.get('createTime') or
+                    dt.datetime.fromisoformat(post['createTime'].replace('Z', '+00:00')).date() >= today - dt.timedelta(days=90)):
                 print('Already submitted:', post.get('state'))
                 if post.get('state') != 'LIVE':
                     raise SystemExit('Review existing post')
@@ -116,7 +89,7 @@ def main():
     payload = dict(languageCode='en-US', topicType='STANDARD', summary=summary)
     if path:
         payload['callToAction'] = dict(actionType='LEARN_MORE', url=SITE + path)
-    photo = PHOTOS.get(path.split('/')[-1])
+    photo = PHOTOS.get(topic)
     if photo and re.fullmatch(r'/images/[\w/-]+\.(jpg|jpeg|png)', photo, re.I):
         payload['media'] = [dict(mediaFormat='PHOTO', sourceUrl=SITE + photo)]
     name = api(url, payload, token)['name']
