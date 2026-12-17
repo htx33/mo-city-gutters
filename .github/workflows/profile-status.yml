@@ -1,0 +1,42 @@
+name: Check Business Profile post status
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/profile-status.yml']
+permissions:
+  contents: read
+concurrency:
+  group: business-profile-status
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && vars.GBP_ENABLED != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Read only the status of recent Mo City posts
+        run: |
+          python3 - <<'PY'
+          from scripts.profile import api, os, re, urlencode
+          parent = os.environ['GBP_PARENT']
+          assert re.fullmatch(r'accounts/\d+/locations/\d+', parent)
+          data = {k: os.environ['GBP_' + k.upper()].strip().strip(',').strip().strip(chr(34)+chr(39)) for k in ('client_id','client_secret','refresh_token')}
+          token = api('https://oauth2.googleapis.com/token', urlencode(dict(data, grant_type='refresh_token')).encode())['access_token']
+          url = 'https://mybusiness.googleapis.com/v4/' + parent + '/localPosts'
+          posts = api(url, token=token).get('localPosts', [])
+          for post in posts[:5]:
+              test = post.get('summary','').startswith('After a Houston downpour, take a look at the ground below each downspout.')
+              print('Test post' if test else 'Recent post', post.get('createTime'), post.get('state'))
+              link = post.get('searchUrl','')
+              if test and post.get('state') == 'LIVE' and link.startswith(('https://www.google.com/', 'https://posts.gle/', 'https://search.google.com/')):
+                  print('Public link', link)
+          PY
+        env:
+          GBP_CLIENT_ID: ${{ secrets.GBP_CLIENT_ID }}
+          GBP_CLIENT_SECRET: ${{ secrets.GBP_CLIENT_SECRET }}
+          GBP_REFRESH_TOKEN: ${{ secrets.GBP_REFRESH_TOKEN }}
+          GBP_PARENT: ${{ secrets.GBP_PARENT }}
