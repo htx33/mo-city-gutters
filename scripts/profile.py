@@ -47,23 +47,39 @@ def api(url, data=None, token=None):
         return json.load(response)
 
 def live(path):
-    with urlopen(SITE + path, timeout=20) as response:
+    with urlopen(Request(SITE + path, headers={'User-Agent': 'MoCityGuttersPublisher/1.0 (+https://mocitygutters.com/)'}), timeout=20) as response:
         if response.url.removesuffix('.html') != SITE + path:
             raise ValueError('Unexpected article redirect')
         return response.read().decode()
 
 def duplicate(post, path, summary):
     url = urlsplit(post.get('callToAction', {}).get('url', ''))
-    return (url.hostname == 'mocitygutters.com' and url.path.removesuffix('.html') == path) or post.get('summary') == summary
+    return (bool(path) and url.hostname == 'mocitygutters.com' and url.path.removesuffix('.html') == path) or post.get('summary') == summary
 
 def main():
     today = dt.datetime.now(ZoneInfo('America/Chicago')).date()
-    item = article(live('/blog/'), today)
-    if not item:
-        raise SystemExit('No current article found. Check blog deployment.')
-    path, title, summary = item
-    if clean(re.search(r'<h1\b[^>]*>(.*?)</h1>', live(path), re.S)[1]) != title:
-        raise ValueError('Live article title mismatch')
+    item = None
+    if os.getenv('GITHUB_EVENT_NAME') != 'push':
+        try:
+            item = article(live('/blog/'), today)
+            if item and clean(re.search(r'<h1\\b[^>]*>(.*?)</h1>', live(item[0]), re.S)[1]) != item[1]:
+                item = None
+        except (OSError, ValueError, AttributeError, IndexError):
+            print('Optional blog link unavailable')
+            item = None
+    if item:
+        path, title, summary = item
+    else:
+        path = ''
+        tips = [
+            'After a Houston downpour, take a look at the ground below each downspout. A small trench or a muddy splash mark can show where runoff is washing away soil. Mo City Gutters and Remodeling can help Missouri City homeowners check where that water goes.',
+            'Does water spill over just one gutter corner during heavy rain? Debris, a low spot or a roof valley can concentrate flow there. Tell our Missouri City team which corner overflows and when it happens so we can check the cause.',
+            'Sugar Land homeowners, look for peeling paint or dark streaks along the fascia behind your gutters. Those marks can point to water getting behind the gutter. Our team checks both the gutter and the wood supporting it.',
+            'A downspout can look clear at the top while leaves collect in the elbow. If water barely reaches the outlet during Houston rain, Mo City Gutters and Remodeling can check the full route from the roofline to the yard.',
+            'Live near mature trees in Missouri City? Even with gutter guards, leaves can collect where roof valleys meet the gutter. A ground-level look after a windy day can help you spot buildup before the next storm.',
+            'Planning seamless gutters in Fort Bend County? Roof shape and the number of downspouts both affect how much water each section needs to carry. Our team can walk you through the options for your home.'
+        ]
+        summary = tips[0] if os.getenv('GITHUB_EVENT_NAME') == 'push' else tips[(today.toordinal() // 7 * 2 + int(today.weekday() == 3)) % len(tips)]
     parent = os.environ['GBP_PARENT']
     if not re.fullmatch(r'accounts/\d+/locations/\d+', parent):
         raise ValueError('Set a verified account and location')
@@ -86,8 +102,9 @@ def main():
         if not result.get('nextPageToken'):
             break
         query = {'pageToken': result['nextPageToken']}
-    payload = dict(languageCode='en-US', topicType='STANDARD', summary=summary,
-                   callToAction=dict(actionType='LEARN_MORE', url=SITE + path))
+    payload = dict(languageCode='en-US', topicType='STANDARD', summary=summary)
+    if path:
+        payload['callToAction'] = dict(actionType='LEARN_MORE', url=SITE + path)
     photo = PHOTOS.get(path.split('/')[-1])
     if photo and re.fullmatch(r'/images/[\w/-]+\.(jpg|jpeg|png)', photo, re.I):
         payload['media'] = [dict(mediaFormat='PHOTO', sourceUrl=SITE + photo)]
@@ -96,8 +113,8 @@ def main():
         raise ValueError('Unexpected post identifier')
     for _ in range(10):
         post = api(base + name, token=token)
-        if post.get('state') == 'LIVE' and post.get('callToAction', {}).get('url') == SITE + path:
-            print('Verified live:', SITE + path)
+        if post.get('state') == 'LIVE' and post.get('summary') == summary and (not path or post.get('callToAction', {}).get('url') == SITE + path):
+            print('Verified live:', SITE + path if path else 'standalone tip')
             return
         if post.get('state') == 'REJECTED':
             break
