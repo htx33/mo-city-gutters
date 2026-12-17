@@ -5,6 +5,7 @@ import os
 import re
 import time
 from html import unescape
+from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen, HTTPRedirectHandler, build_opener
 from zoneinfo import ZoneInfo
@@ -62,7 +63,7 @@ def main():
     if os.getenv('GITHUB_EVENT_NAME') != 'push':
         try:
             item = article(live('/blog/'), today)
-            if item and clean(re.search(r'<h1\\b[^>]*>(.*?)</h1>', live(item[0]), re.S)[1]) != item[1]:
+            if item and clean(re.search(r'<h1\b[^>]*>(.*?)</h1>', live(item[0]), re.S)[1]) != item[1]:
                 item = None
         except (OSError, ValueError, AttributeError, IndexError):
             print('Optional blog link unavailable')
@@ -83,8 +84,18 @@ def main():
     parent = os.environ['GBP_PARENT']
     if not re.fullmatch(r'accounts/\d+/locations/\d+', parent):
         raise ValueError('Set a verified account and location')
-    data = {k: os.environ['GBP_' + k.upper()] for k in ('client_id','client_secret','refresh_token')}
-    token = api('https://oauth2.googleapis.com/token', urlencode(dict(data, grant_type='refresh_token')).encode())['access_token']
+    data = {k: os.environ['GBP_' + k.upper()].strip().strip(',').strip().strip(chr(34)+chr(39)) for k in ('client_id','client_secret','refresh_token')}
+    if not data['client_id'].startswith('449201593179-') or not data['client_id'].endswith('.apps.googleusercontent.com'):
+        raise SystemExit('Check GBP_CLIENT_ID for the configured project')
+    if not data['client_secret'].startswith('GOCSPX-'):
+        raise SystemExit('Check GBP_CLIENT_SECRET format')
+    try:
+        token = api('https://oauth2.googleapis.com/token', urlencode(dict(data, grant_type='refresh_token')).encode())['access_token']
+    except HTTPError as error:
+        reason = json.load(error).get('error')
+        if reason in ('invalid_client', 'invalid_grant', 'unauthorized_client'):
+            raise SystemExit('OAuth failed: ' + reason) from None
+        raise SystemExit('OAuth failed: unexpected response') from None
     location = api('https://mybusinessbusinessinformation.googleapis.com/v1/' + parent.split('/',2)[2] + '?readMask=title', token=token)
     if 'mo city gutters' not in location['title'].lower():
         raise ValueError('Unexpected business')
