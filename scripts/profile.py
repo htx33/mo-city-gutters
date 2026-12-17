@@ -29,6 +29,8 @@ POSTS = [
 AREAS = ['Missouri City', 'Sugar Land', 'Pearland', 'Fort Bend County', 'Houston']
 
 def profile_post(today):
+    if os.getenv('GBP_FEATURE') == 'fascia-dec17':
+        return 'fascia', '/blog/roof-fascia-water-damage', "Is a gutter pulling away from the roofline? Before adding another screw, check what’s behind it. If the fascia board has softened from water damage, a new fastener may pull loose again.\n\nMo City Gutters and Remodeling checks the gutter, hangers and fascia together. If you’re in Missouri City or Sugar Land, send us a photo taken from the ground to get started."
     slot = (today - dt.date(2026, 12, 17)).days
     number = 2 * (slot // 7) + int(slot % 7 >= 5)
     topic, slug, copy = POSTS[number % len(POSTS)]
