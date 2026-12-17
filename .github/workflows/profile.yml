@@ -1,0 +1,26 @@
+name: Business Profile updates
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 9 * * 2,4'
+      timezone: America/Chicago
+permissions:
+  contents: read
+concurrency:
+  group: business-profile-publisher
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && vars.GBP_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 scripts/profile.py
+        env:
+          GBP_CLIENT_ID: ${{ secrets.GBP_CLIENT_ID }}
+          GBP_CLIENT_SECRET: ${{ secrets.GBP_CLIENT_SECRET }}
+          GBP_REFRESH_TOKEN: ${{ secrets.GBP_REFRESH_TOKEN }}
+          GBP_PARENT: ${{ secrets.GBP_PARENT }}
