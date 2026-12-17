@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main' && vars.GBP_ENABLED != 'false' && (github.event_name != 'push' || github.event.before == '17e9f1cff337f3aa8150bbf7fd5bec3ea791d119')
+    if: github.ref == 'refs/heads/main' && vars.GBP_ENABLED != 'false' && (github.event_name != 'push' || github.event.before == '2b771eb3db44d040e005b1318cb20964a338269e')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
