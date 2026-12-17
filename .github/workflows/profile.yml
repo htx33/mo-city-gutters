@@ -1,5 +1,8 @@
 name: Business Profile updates
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/profile.yml']
   workflow_dispatch:
   schedule:
     - cron: '0 9 * * 2,4'
@@ -11,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main' && vars.GBP_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main' && vars.GBP_ENABLED != 'false' && (github.event_name != 'push' || github.event.before == '17e9f1cff337f3aa8150bbf7fd5bec3ea791d119')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
