@@ -80,6 +80,9 @@ def main():
             if post.get('summary') == summary and (not post.get('createTime') or
                     dt.datetime.fromisoformat(post['createTime'].replace('Z', '+00:00')).date() >= today - dt.timedelta(days=90)):
                 print('Already submitted:', post.get('state'))
+                if post.get('state') == 'PROCESSING':
+                    print('::warning::Existing post is pending Google review')
+                    return
                 if post.get('state') != 'LIVE':
                     raise SystemExit('Review existing post')
                 return
@@ -101,8 +104,11 @@ def main():
             print('Verified live:', SITE + path if path else 'standalone tip')
             return
         if post.get('state') == 'REJECTED':
-            break
+            raise SystemExit('Google rejected this post')
         time.sleep(10)
+    if post.get('state') == 'PROCESSING':
+        print('::warning::Submitted once. Google review pending. See the status workflow for follow-up.')
+        return
     raise SystemExit('Submitted, check Google status before any retry')
 
 if __name__ == '__main__':
