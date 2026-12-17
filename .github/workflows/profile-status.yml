@@ -1,6 +1,9 @@
 name: Check Business Profile post status
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '30 10 * * 1,3'
+      timezone: America/Chicago
   push:
     branches: [main]
     paths: ['.github/workflows/profile-status.yml']
@@ -28,12 +31,22 @@ jobs:
           token = api('https://oauth2.googleapis.com/token', urlencode(dict(data, grant_type='refresh_token')).encode())['access_token']
           url = 'https://mybusiness.googleapis.com/v4/' + parent + '/localPosts'
           posts = api(url, token=token).get('localPosts', [])
+          if not posts:
+              raise SystemExit('No posts returned')
           for post in posts[:5]:
               test = post.get('summary','').startswith('After a Houston downpour, take a look at the ground below each downspout.')
               print('Test post' if test else 'Recent post', post.get('createTime'), post.get('state'))
               link = post.get('searchUrl','')
               if test and post.get('state') == 'LIVE' and link.startswith(('https://www.google.com/', 'https://posts.gle/', 'https://search.google.com/')):
                   print('Public link', link)
+          if os.getenv('GITHUB_EVENT_NAME') == 'schedule':
+              import datetime as dt
+              from zoneinfo import ZoneInfo
+              ct = ZoneInfo('America/Chicago')
+              today = dt.datetime.now(ct).date()
+              recent = [p for p in posts if dt.datetime.fromisoformat(p['createTime'].replace('Z','+00:00')).astimezone(ct).date() == today]
+              if not recent or recent[0].get('state') != 'LIVE':
+                  raise SystemExit('Latest post for today is missing or not yet live. Check status before retrying.')
           PY
         env:
           GBP_CLIENT_ID: ${{ secrets.GBP_CLIENT_ID }}
