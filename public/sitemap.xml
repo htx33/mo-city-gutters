@@ -32,9 +32,15 @@
   </url>
   <url>
     <loc>https://mocitygutters.com/blog/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://mocitygutters.com/blog/rain-barrel-overflow-houston.html</loc>
+    <lastmod>2026-12-17</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.5</priority>
   </url>
   <url>
     <loc>https://mocitygutters.com/blog/gutter-overflow-one-corner.html</loc>
