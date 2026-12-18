@@ -10,29 +10,40 @@ from urllib.request import Request, HTTPRedirectHandler, build_opener
 from zoneinfo import ZoneInfo
 
 SITE = 'https://mocitygutters.com'
-# Only add permission-cleared project photos under /images/, keyed by topic.
-PHOTOS = {}
+# Monday illustrations and Wednesday photos from the public project gallery.
+PHOTOS = {
+    "guards": "/images/profile/guards.jpg",
+    "brick": "/images/gallery-web/gutter-installation-brick-home.jpg",
+    "barrel": "/images/profile/barrel.jpg",
+    "downspout": "/images/gallery-web/side-run-seamless-gutter-downspout.jpg",
+    "garden": "/images/profile/garden.jpg",
+    "garage": "/images/gallery-web/new-seamless-gutters-garage-front.jpg",
+    "sag": "/images/profile/sag.jpg",
+    "ranch": "/images/gallery-web/white-seamless-gutters-ranch-home.jpg",
+    "outlet": "/images/profile/outlet.jpg",
+    "color": "/images/gallery-web/gutter-color-swatches-brick.jpg",
+    "fascia": "/images/profile/fascia.jpg",
+    "patio": "/images/gallery-web/covered-patio-gutter-installation.jpg"
+}
 POSTS = [
-    ('outlet', 'gutter-maintenance-guide', 'After a downpour, look below each downspout. A muddy splash mark or a small trench can show where runoff is washing away soil. We can help redirect that water away from your home.'),
-    ('corner', 'gutter-overflow-one-corner', 'Does water spill over just one corner? A roof valley can send several streams into the same spot. Tell us which corner overflows and we’ll check the slope, outlet and flow into that section.'),
-    ('fascia', 'roof-fascia-water-damage', 'Peeling paint behind a gutter can be a clue that water is reaching the fascia. When we inspect a loose gutter, we check the board supporting it, too.'),
-    ('elbow', 'importance-of-regular-gutter-cleanings', 'A downspout can look clear at the top while leaves collect in the elbow. If only a trickle comes out during heavy rain, ask us to check the full route to the yard.'),
     ('guards', 'benefits-of-leaf-guards', 'Pine needles and broad oak leaves collect differently. When you request a gutter guard estimate, tell us what lands on your roof so we can explain which screen options fit your trees.'),
-    ('installation', 'professional-gutter-installation-protect-your-home', 'Choosing between 5-inch and 6-inch seamless gutters? Roof shape and downspout placement matter, too. Our team can walk the property with you and explain the layout.'),
+    ("brick", "benefits-of-leaf-guards", "Here’s a look at a gutter run on a brick home from our gallery. With trees this close to the roof, we also look at where leaves collect and whether screens would help."),
     ('barrel', 'rain-barrel-overflow-houston', 'Where does the next gallon go once your rain barrel fills up? Check whether the overflow ends beside the slab. We can review the downspout layout with you.'),
-    ('porch', '', 'Seeing a curtain of water across the front steps every time it rains? A short gutter run above the entrance may help. We’ll check where the outlet can drain without crossing the walkway.'),
-    ('seams', '', 'A drip at the same joint after every shower deserves a closer look. We can assess the connection and explain whether a local repair makes sense.'),
-    ('patio', '', 'Adding a covered patio changes where rain lands. Before the next storm, check whether the new roof drains onto the seating area or against the house. Ask us about a gutter layout for the addition.'),
+    ("downspout", "professional-gutter-installation-protect-your-home", "The downspout is part of the plan from day one. On a side wall like this, we look at where the water will land and how much room there is beside the house."),
     ('garden', '', 'Fresh mulch washing onto the driveway? Look for a concentrated stream at the roof edge or a downspout aimed into the bed. We can help keep runoff away from your landscaping.'),
+    ("garage", "professional-gutter-installation-protect-your-home", "The gutter above this garage follows the trim line. When planning a garage installation, we also check where the downspout can empty without sending water across the driveway."),
     ('sag', 'gutter-maintenance-guide', 'A dip in a straight gutter run can trap water long after rain stops. From the ground, look along the roofline for a low section. Our team can check the hangers and pitch.'),
+    ("ranch", "professional-gutter-installation-protect-your-home", "White seamless gutters on a single-story home from our project gallery. A long roofline gives us room to plan the slope and outlet positions together."),
+    ('outlet', 'gutter-maintenance-guide', 'After a downpour, look below each downspout. A muddy splash mark or a small trench can show where runoff is washing away soil. We can help redirect that water away from your home.'),
+    ("color", "", "Choosing a gutter finish? We hold samples against the brick in daylight so you can compare them with your trim before deciding."),
+    ('fascia', 'roof-fascia-water-damage', 'Peeling paint behind a gutter can be a clue that water is reaching the fascia. When we inspect a loose gutter, we check the board supporting it, too.'),
+    ("patio", "professional-gutter-installation-protect-your-home", "A covered patio adds a new roof edge to manage. We plan the gutter and downspout together so rainwater has a route away from your seating area."),
 ]
 AREAS = ['Missouri City', 'Sugar Land', 'Pearland', 'Fort Bend County', 'Houston']
 
 def profile_post(today):
-    if os.getenv('GBP_FEATURE') == 'fascia-dec17':
-        return 'fascia', '/blog/roof-fascia-water-damage', "Is a gutter pulling away from the roofline? Before adding another screw, check what’s behind it. If the fascia board has softened from water damage, a new fastener may pull loose again.\n\nMo City Gutters and Remodeling checks the gutter, hangers and fascia together. If you’re in Missouri City or Sugar Land, send us a photo taken from the ground to get started."
-    slot = (today - dt.date(2026, 12, 17)).days
-    number = 2 * (slot // 7) + int(slot % 7 >= 5)
+    week = (today - dt.date(2026, 12, 21)).days // 7
+    number = 2 * week + int(today.weekday() >= 2)
     topic, slug, copy = POSTS[number % len(POSTS)]
     area = AREAS[(number // len(POSTS) + number) % len(AREAS)]
     summary = f'{copy}\n\nMo City Gutters and Remodeling • Serving {area}, TX'
